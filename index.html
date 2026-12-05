@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10131b">
+<title>SUPER AI - Your AI Assistant</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#10131b;color:white}
+header{padding:17px;background:#191e29;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #343b49}
+.logo{font-size:24px;font-weight:bold;color:#e8bd55}
+button{cursor:pointer;border:0;border-radius:10px;padding:11px;background:#d6a642;color:#10131b;font-weight:bold}
+.layout{display:flex;min-height:calc(100vh - 65px)}
+aside{width:220px;background:#191e29;padding:15px}
+aside button{width:100%;margin:5px 0;text-align:left;background:#252c39;color:white}
+main{flex:1;max-width:900px;margin:auto;padding:20px;width:100%}
+h1{color:#e8bd55}
+.welcome{text-align:center;padding:35px 10px}
+.tools{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:20px 0}
+.tool{background:#202735;border:1px solid #343b49;padding:17px;border-radius:13px;text-align:center}
+.tool span{font-size:25px;display:block;margin-bottom:8px}
+.chat{min-height:200px;max-height:45vh;overflow:auto;padding:12px}
+.msg{padding:12px;margin:10px 0;border-radius:12px;max-width:85%;white-space:pre-wrap;line-height:1.5}
+.user{background:#59451d;margin-left:auto}
+.ai{background:#252d3a}
+.inputbox{display:flex;gap:7px;background:#202735;padding:10px;border-radius:14px;align-items:center}
+input{background:transparent;border:0;color:white;outline:none;min-width:0;flex:1;font-size:16px}
+#preview{max-width:100%;max-height:180px;margin:10px 0}
+.small{font-size:12px;color:#9ba4b4;text-align:center}
+@media(max-width:650px){
+.layout{display:block}
+aside{width:100%;display:flex;overflow:auto;gap:5px}
+aside button{min-width:100px;text-align:center}
+main{padding:12px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">✦ SUPER AI</div>
+ <button onclick="newChat()">+ New Chat</button>
+</header>
+
+<div class="layout">
+<aside>
+ <button onclick="newChat()">💬 AI Chat</button>
+ <button onclick="showTool('Image AI')">🎨 Image AI</button>
+ <button onclick="showTool('Study AI')">📚 Study AI</button>
+ <button onclick="showTool('Coding AI')">💻 Coding AI</button>
+ <button onclick="showTool('Translator')">🌐 Translator</button>
+ <button onclick="showTool('Voice AI')">🎙️ Voice AI</button>
+ <button onclick="showHistory()">🕘 History</button>
+</aside>
+
+<main>
+<div class="welcome" id="welcome">
+ <h1>✦ SUPER AI</h1>
+ <h2>Your All-in-One AI Assistant</h2>
+ <p>नमस्ते! मैं आपका Super AI Assistant हूँ।</p>
+</div>
+
+<div class="tools">
+ <div class="tool" onclick="showTool('AI Chat')"><span>💬</span>AI Chat</div>
+ <div class="tool" onclick="showTool('Image AI')"><span>🎨</span>Image AI</div>
+ <div class="tool" onclick="showTool('Study AI')"><span>📚</span>Study AI</div>
+ <div class="tool" onclick="showTool('Coding AI')"><span>💻</span>Coding AI</div>
+ <div class="tool" onclick="showTool('Translator')"><span>🌐</span>Translator</div>
+ <div class="tool" onclick="showTool('Voice AI')"><span>🎙️</span>Voice AI</div>
+</div>
+
+<div class="chat" id="chat"></div>
+<img id="preview" hidden>
+
+<div class="inputbox">
+ <label for="file" title="Upload file">📎</label>
+ <input type="file" id="file" accept="image/*,.pdf" hidden onchange="uploadFile(event)">
+ <button onclick="listen()">🎙️</button>
+ <input id="question" placeholder="Ask Super AI anything..." onkeydown="if(event.key==='Enter')send()">
+ <button onclick="send()">➤</button>
+</div>
+<p class="small">Super AI Version 1.0 · AI services will be connected in the next steps.</p>
+</main>
+</div>
+
+<script>
+let currentTool="AI Chat";
+let historyData=[];
+
+function addMessage(text,type){
+ const chat=document.getElementById("chat");
+ const div=document.createElement("div");
+ div.className="msg "+type;
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+function send(){
+ const input=document.getElementById("question");
+ const text=input.value.trim();
+ if(!text)return;
+ document.getElementById("welcome").style.display="none";
+ addMessage(text,"user");
+ historyData.push({role:"user",text});
+ input.value="";
+
+ setTimeout(()=>{
+  let answer="आपका सवाल मिल गया है! अभी Super AI का डेमो मोड चालू है। असली AI जवाब पाने के लिए अगले चरण में AI मॉडल का सुरक्षित API कनेक्शन जोड़ेंगे।";
+  if(currentTool==="Translator") answer="अनुवाद सुविधा चुनी गई है। वास्तविक अनुवाद के लिए AI सेवा अगले चरण में जोड़ी जाएगी।";
+  if(currentTool==="Study AI") answer="आपकी पढ़ाई में मदद के लिए Study AI तैयार है। वास्तविक AI कनेक्शन अगले चरण में जुड़ेगा।";
+  if(currentTool==="Coding AI") answer="Coding AI चुना गया है। असली कोड सहायता के लिए AI मॉडल कनेक्शन जरूरी है।";
+  addMessage(answer,"ai");
+  historyData.push({role:"ai",text:answer});
+  try{localStorage.setItem("superAIHistory",JSON.stringify(historyData))}catch(e){}
+ },400);
+}
+
+function showTool(name){
+ currentTool=name;
+ document.getElementById("welcome").style.display="none";
+ addMessage(name+" चुना गया। अपना सवाल नीचे लिखें।","ai");
+}
+
+function newChat(){
+ document.getElementById("chat").innerHTML="";
+ document.getElementById("welcome").style.display="block";
+ document.getElementById("preview").hidden=true;
+ currentTool="AI Chat";
+ historyData=[];
+}
+
+function showHistory(){
+ let data=[];
+ try{data=JSON.parse(localStorage.getItem("superAIHistory")||"[]")}catch(e){}
+ if(!data.length){addMessage("अभी कोई सेव की गई बातचीत नहीं है।","ai");return}
+ data.forEach(m=>addMessage(m.text,m.role==="user"?"user":"ai"));
+}
+
+function uploadFile(event){
+ const file=event.target.files[0];
+ if(!file)return;
+ if(file.size>10*1024*1024){alert("फाइल 10 MB से छोटी रखें।");return;}
+ if(file.type.startsWith("image/")){
+  const reader=new FileReader();
+  reader.onload=e=>{
+   const p=document.getElementById("preview");
+   p.src=e.target.result;p.hidden=false;
+  };
+  reader.readAsDataURL(file);
+ }
+ addMessage("फाइल चुनी गई: "+file.name+". फाइल का AI विश्लेषण अगले चरण में जोड़ा जाएगा।","ai");
+}
+
+function listen(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){alert("आपके ब्राउज़र में Voice Recognition उपलब्ध नहीं है।");return;}
+ const rec=new Speech();
+ rec.lang="hi-IN";
+ rec.onresult=e=>{
+  document.getElementById("question").value=e.results[0][0].transcript;
+ };
+ rec.onerror=()=>alert("आवाज पहचान नहीं हो पाई।");
+ rec.start();
+}
+</script>
+</body>
+</html>
