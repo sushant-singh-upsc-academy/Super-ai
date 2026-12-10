@@ -1,353 +1,195 @@
 
-<!DOCTYPE html>
-<html lang="hi">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#10131b">
-<title>SUPER AI 5.0</title>
-
-<style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#10131b;color:white;
- font-family:Arial,sans-serif
-}
-header{
- background:#191e29;padding:17px;
- display:flex;justify-content:space-between;
- align-items:center;border-bottom:1px solid #343b49
-}
-.logo{font-size:23px;font-weight:bold;color:#e8bd55}
-button{
- border:0;border-radius:10px;padding:11px;
- background:#d6a642;color:#10131b;
- font-weight:bold;cursor:pointer
-}
-.layout{display:flex;min-height:90vh}
-aside{
- width:210px;background:#191e29;padding:12px
-}
-aside button{
- display:block;width:100%;margin:6px 0;
- background:#252c39;color:white;text-align:left
-}
-main{flex:1;max-width:900px;margin:auto;padding:18px;width:100%}
-h1{color:#e8bd55}
-.status{
- background:#202735;padding:12px;border-radius:10px;
- margin-bottom:12px;color:#e8bd55;font-size:14px
-}
-.tools{
- display:grid;grid-template-columns:repeat(2,1fr);
- gap:10px;margin:18px 0
-}
-.tool{
- background:#202735;border:1px solid #343b49;
- padding:17px;border-radius:12px;text-align:center;
- cursor:pointer
-}
-.tool span{display:block;font-size:25px;margin-bottom:7px}
-.chat{
- min-height:180px;max-height:45vh;
- overflow:auto;padding:10px
-}
-.msg{
- padding:12px;margin:10px 0;border-radius:12px;
- max-width:90%;white-space:pre-wrap;line-height:1.5
-}
-.user{background:#59451d;margin-left:auto}
-.ai{background:#252d3a}
-.inputbox{
- display:flex;gap:7px;background:#202735;
- padding:10px;border-radius:13px
-}
-input{
- flex:1;min-width:0;background:transparent;
- border:0;color:white;outline:none;font-size:16px
-}
-.small{font-size:12px;color:#9ba4b4;text-align:center}
-@media(max-width:650px){
- .layout{display:block}
- aside{width:100%;display:flex;overflow:auto}
- aside button{min-width:110px;text-align:center}
- main{padding:12px}
-}
-</style>
-</head>
-
-<body>
-
-<header>
- <div class="logo">✦ SUPER AI 5.0</div>
- <button id="newChat">+ New Chat</button>
-</header>
-
-<div class="layout">
-
-<aside>
- <button data-tool="AI Chat">💬 AI Chat</button>
- <button data-tool="AI Writer">✍️ AI Writer</button>
- <button data-tool="Study AI">📚 Study AI</button>
- <button data-tool="Coding AI">💻 Coding AI</button>
- <button data-tool="Translator">🌐 Translator</button>
- <button data-tool="Voice AI">🎙️ Voice AI</button>
-</aside>
-
-<main>
-
-<div style="text-align:center;padding:15px">
- <h1>✦ SUPER AI</h1>
- <h3>Your All-in-One AI Assistant</h3>
- <p>नमस्ते! आपका अपना AI Assistant।</p>
-</div>
-
-<div class="status" id="status">
- AI Model अभी Load नहीं हुआ है।
-</div>
-
-<button id="loadAI" style="width:100%">
- Start Free AI Model
-</button>
-
-<div class="tools">
- <div class="tool" data-tool="AI Chat"><span>💬</span>AI Chat</div>
- <div class="tool" data-tool="AI Writer"><span>✍️</span>AI Writer</div>
- <div class="tool" data-tool="Study AI"><span>📚</span>Study AI</div>
- <div class="tool" data-tool="Coding AI"><span>💻</span>Coding AI</div>
- <div class="tool" data-tool="Translator"><span>🌐</span>Translator</div>
- <div class="tool" data-tool="Voice AI"><span>🎙️</span>Voice AI</div>
-</div>
-
-<div id="chat" class="chat"></div>
-
-<div class="inputbox">
- <button id="mic">🎙️</button>
- <input id="question"
- placeholder="Ask Super AI anything...">
- <button id="send">➤</button>
-</div>
-
-<p class="small">
- Super AI Version 5.0 | Browser Based AI
-</p>
-
-</main>
-</div>
-
 <script type="module">
+import { pipeline } from
+"https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
 
-import { CreateMLCEngine }
-from "https://esm.run/@mlc-ai/web-llm";
+const MODEL = "onnx-community/Qwen3-0.6B-ONNX";
 
-const MODEL =
-"Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
-
-let engine = null;
+let generator = null;
 let currentTool = "AI Chat";
-let messages = [];
+let conversation = [];
 
 const status = document.getElementById("status");
 const chat = document.getElementById("chat");
 const question = document.getElementById("question");
 const loadButton = document.getElementById("loadAI");
+const sendButton = document.getElementById("send");
 
-function showMessage(text,type){
- const div = document.createElement("div");
- div.className = "msg " + type;
- div.textContent = text;
- chat.appendChild(div);
- chat.scrollTop = chat.scrollHeight;
+function showMessage(text, type) {
+  const div = document.createElement("div");
+  div.className = "msg " + type;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
 }
 
-function getPrompt(tool){
- const prompts = {
- "AI Chat":
- "You are Super AI, a helpful assistant. Answer clearly in the user's language.",
+function getPrompt() {
+  const prompts = {
+    "AI Chat": "You are Super AI, a helpful assistant. Reply in the user's language.",
+    "AI Writer": "You are an expert writing assistant. Write useful articles, captions and letters.",
+    "Study AI": "You are a friendly teacher. Explain subjects step by step with examples.",
+    "Coding AI": "You are a programming assistant. Explain code and give examples.",
+    "Translator": "You are a translator. Translate accurately into the requested language.",
+    "Voice AI": "You are a helpful voice assistant. Give short and clear answers."
+  };
 
- "AI Writer":
- "You are an expert writing assistant. Write useful essays, letters, captions and articles. Answer in the user's language.",
-
- "Study AI":
- "You are a friendly teacher. Explain school subjects step by step with simple examples.",
-
- "Coding AI":
- "You are an expert programming assistant. Explain code and provide correct examples.",
-
- "Translator":
- "You are a translator. Translate the user's text accurately. If the target language is not specified, ask which language they want.",
-
- "Voice AI":
- "You are a helpful voice assistant. Give short and clear answers."
- };
-
- return prompts[tool] || prompts["AI Chat"];
+  return prompts[currentTool] || prompts["AI Chat"];
 }
 
-async function loadModel(){
+async function loadModel() {
+  if (generator) {
+    status.textContent = "✅ CPU AI पहले से तैयार है!";
+    return;
+  }
 
- if(engine){
-  status.textContent = "AI Model पहले से तैयार है!";
-  return;
- }
+  loadButton.disabled = true;
+  status.textContent = "CPU AI डाउनलोड हो रहा है...";
 
- loadButton.disabled = true;
- status.textContent = "AI Model डाउनलोड हो रहा है... कृपया प्रतीक्षा करें।";
-
- try{
-
-  engine = await CreateMLCEngine(MODEL,{
-   initProgressCallback:(progress)=>{
-    const percent = Math.round(
-     (progress.progress || 0)*100
+  try {
+    generator = await pipeline(
+      "text-generation",
+      MODEL,
+      {
+        dtype: "q4",
+        progress_callback: (progress) => {
+          if (progress.status === "progress") {
+            status.textContent =
+              "Downloading: " +
+              Math.round(progress.progress || 0) + "%";
+          } else if (progress.status === "done") {
+            status.textContent = "फाइल डाउनलोड हो गई...";
+          }
+        }
+      }
     );
+
     status.textContent =
-     "AI Model Loading: " + percent + "% " +
-     (progress.text || "");
-   }
+      "✅ Super AI CPU Mode Ready!";
+
+    loadButton.textContent = "CPU AI Ready";
+
+  } catch (error) {
+    generator = null;
+    loadButton.disabled = false;
+    status.textContent =
+      "Loading Error: " + error.message;
+  }
+}
+
+async function sendMessage() {
+  const text = question.value.trim();
+
+  if (!text) return;
+
+  if (!generator) {
+    showMessage("पहले Start Free AI Model दबाएँ।", "ai");
+    return;
+  }
+
+  question.value = "";
+  showMessage(text, "user");
+
+  sendButton.disabled = true;
+
+  conversation.push({
+    role: "user",
+    content: text
   });
 
-  status.textContent =
-   "✅ Super AI तैयार है! अब सवाल पूछें।";
+  try {
+    status.textContent = "CPU AI जवाब तैयार कर रहा है...";
 
-  loadButton.textContent = "AI Model Ready";
+    const messages = [
+      {
+        role: "system",
+        content: getPrompt()
+      },
+      ...conversation
+    ];
 
- }catch(error){
+    const result = await generator(messages, {
+      max_new_tokens: 160,
+      do_sample: false
+    });
 
-  engine = null;
-  status.textContent =
-   "Model Load नहीं हुआ: " + error.message;
+    const generated = result[0].generated_text;
 
-  loadButton.disabled = false;
- }
+    const answer = Array.isArray(generated)
+      ? generated[generated.length - 1].content
+      : generated;
 
+    if (!answer || !answer.trim()) {
+      throw new Error("जवाब नहीं मिला");
+    }
+
+    conversation.push({
+      role: "assistant",
+      content: answer
+    });
+
+    showMessage(answer, "ai");
+    status.textContent = "✅ CPU AI Ready!";
+
+  } catch (error) {
+    conversation.pop();
+
+    showMessage(
+      "AI Error: " + error.message,
+      "ai"
+    );
+
+    status.textContent = "AI Error";
+  } finally {
+    sendButton.disabled = false;
+  }
 }
 
-async function sendMessage(){
+document.querySelectorAll("[data-tool]").forEach(button => {
+  button.addEventListener("click", () => {
+    currentTool = button.dataset.tool;
+    conversation = [];
 
- const text = question.value.trim();
-
- if(!text)return;
-
- if(!engine){
-  showMessage(
-   "पहले Start Free AI Model पर क्लिक करें।",
-   "ai"
-  );
-  return;
- }
-
- question.value = "";
- showMessage(text,"user");
-
- const button = document.getElementById("send");
- button.disabled = true;
-
- try{
-
-  const conversation = [
-   {
-    role:"system",
-    content:getPrompt(currentTool)
-   },
-   {
-    role:"user",
-    content:text
-   }
-  ];
-
-  const response =
-   await engine.chat.completions.create({
-    messages:conversation,
-    temperature:0.7,
-    max_tokens:400
-   });
-
-  const answer =
-   response.choices[0].message.content;
-
-  showMessage(answer || "कोई जवाब नहीं मिला।","ai");
-
- }catch(error){
-
-  showMessage(
-   "AI Error: " + error.message,
-   "ai"
-  );
-
- }finally{
-  button.disabled = false;
- }
-
-}
-
-function selectTool(tool){
-
- currentTool = tool;
-
- showMessage(
-  tool + " चुना गया। अपना सवाल पूछें।",
-  "ai"
- );
-
- question.focus();
-}
-
-document.querySelectorAll("[data-tool]")
-.forEach(button=>{
- button.addEventListener("click",()=>{
-  selectTool(button.dataset.tool);
- });
+    showMessage(
+      currentTool + " चुना गया। अपना सवाल पूछें।",
+      "ai"
+    );
+  });
 });
 
-loadButton.addEventListener("click",loadModel);
+loadButton.addEventListener("click", loadModel);
 
-document.getElementById("send")
-.addEventListener("click",sendMessage);
+sendButton.addEventListener("click", sendMessage);
 
-question.addEventListener("keydown",event=>{
- if(event.key==="Enter"){
-  sendMessage();
- }
+question.addEventListener("keydown", event => {
+  if (event.key === "Enter") sendMessage();
 });
 
-document.getElementById("newChat")
-.addEventListener("click",()=>{
- chat.innerHTML = "";
- question.value = "";
- currentTool = "AI Chat";
- messages = [];
- showMessage("नई बातचीत शुरू हुई।","ai");
+document.getElementById("newChat").addEventListener("click", () => {
+  chat.innerHTML = "";
+  conversation = [];
+  currentTool = "AI Chat";
+  question.value = "";
 });
 
-document.getElementById("mic")
-.addEventListener("click",()=>{
+document.getElementById("mic").addEventListener("click", () => {
+  const Speech =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
 
- const Speech =
- window.SpeechRecognition ||
- window.webkitSpeechRecognition;
+  if (!Speech) {
+    alert("Voice Recognition उपलब्ध नहीं है।");
+    return;
+  }
 
- if(!Speech){
-  alert("Voice Recognition इस ब्राउज़र में उपलब्ध नहीं है।");
-  return;
- }
+  const recognition = new Speech();
+  recognition.lang = "hi-IN";
 
- const recognition = new Speech();
- recognition.lang = "hi-IN";
+  recognition.onresult = event => {
+    question.value = event.results[0][0].transcript;
+  };
 
- recognition.onresult = event=>{
-  question.value =
-   event.results[0][0].transcript;
- };
-
- recognition.onerror = ()=>{
-  alert("आवाज पहचान नहीं हो पाई।");
- };
-
- recognition.start();
-
+  recognition.start();
 });
-
 </script>
 </body>
 </html>
